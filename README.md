@@ -1,23 +1,23 @@
 # opencode-model-discovery
 
-Plugin server de OpenCode que consulta el endpoint `GET /v1/models` de proveedores openai-compatible e inyecta los modelos que faltan en el registro de OpenCode. Cada modelo descubierto recibe su nombre y sus límites reales (`max_input_tokens` / `max_output_tokens`). Un temporizador vuelve a consultar cada proveedor y refresca el registro con `ctx.model.reload()`.
+An OpenCode server plugin that queries the `GET /v1/models` endpoint of openai-compatible providers and injects every missing model into the OpenCode registry. Each discovered model gets its name and real limits (`max_input_tokens` / `max_output_tokens`). A timer re-queries each provider and refreshes the registry with `ctx.model.reload()`.
 
-Los modelos ya definidos en tu `opencode.json` no se tocan. La config local siempre manda para afinar nombres, límites o razonamiento.
+Models you already define in your `opencode.json` stay untouched. Local config always wins for tuning names, limits or reasoning.
 
-## Instalación
+## Install
 
-Agrega el plugin a `plugins` en tu `opencode.json` y declara los proveedores:
+Add the plugin to `plugins` in your `opencode.json` and declare the providers:
 
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
   "plugins": [
     {
-      "package": "opencode-model-discovery@git+https://github.com/tu-usuario/opencode-model-discovery.git",
+      "package": "opencode-model-discovery@git+https://github.com/your-user/opencode-model-discovery.git",
       "options": {
         "providers": [
           {
-            "providerID": "mi-proveedor",
+            "providerID": "my-provider",
             "exclude": ["embed", "rerank"]
           }
         ]
@@ -27,31 +27,31 @@ Agrega el plugin a `plugins` en tu `opencode.json` y declara los proveedores:
 }
 ```
 
-El plugin toma `baseURL` y `apiKey` de la sección `providers` de tu `opencode.json`. Si prefieres, puedes pasarlos directamente en la entrada del plugin con `baseURL` y `apiKey`.
+The plugin takes `baseURL` and `apiKey` from the `providers` section of your `opencode.json`. You can also pass them directly in the plugin entry with `baseURL` and `apiKey`.
 
-## Opciones
+## Options
 
-| Opción | Tipo | Default | Descripción |
+| Option | Type | Default | Description |
 |---|---|---|---|
-| `refreshInterval` | segundos | `300` | Intervalo global de refresco. Un proveedor puede sobreescribirlo. |
-| `providers` | array | `[]` | Proveedores a descubrir. |
-| `providers[].providerID` | string | obligatorio | ID del proveedor tal como aparece en `providers` de tu config. |
-| `providers[].baseURL` | string | del config | Endpoint del API (con o sin `/v1`). |
-| `providers[].apiKey` | string | del config | Token para el header `Authorization`. |
-| `providers[].exclude` | regex[] | `[]` | Expresiones regulares que descartan modelos por ID. |
-| `providers[].refreshInterval` | segundos | valor global | Intervalo de este proveedor. |
+| `refreshInterval` | seconds | `300` | Global refresh interval. A provider can override it. |
+| `providers` | array | `[]` | Providers to discover. |
+| `providers[].providerID` | string | required | Provider ID exactly as it appears in the `providers` section of your config. |
+| `providers[].baseURL` | string | from config | API endpoint (with or without `/v1`). |
+| `providers[].apiKey` | string | from config | Token for the `Authorization` header. |
+| `providers[].exclude` | regex[] | `[]` | Regular expressions that drop models by ID. |
+| `providers[].refreshInterval` | seconds | global value | Interval for this provider. |
 
-## Filtros
+## Filters
 
-- El plugin descarta entradas cuyo `mode` no sea `chat`.
-- `exclude` descarta IDs por regex. Úsalo para alias internos del proveedor que duplican un mismo modelo.
+- The plugin drops entries whose `mode` is not `chat`.
+- `exclude` drops IDs by regex. Use it for provider-internal aliases that duplicate one underlying model.
 
-## Comportamiento al cargar
+## Load behavior
 
-1. El plugin carga los inventarios de todos los proveedores.
-2. Registra un `ctx.model.transform` que agrega cada modelo ausente con límites del API.
-3. Un temporizador por proveedor recarga el inventario y llama a `ctx.model.reload()`. Los fallos de red se ignoran y el siguiente ciclo reintenta.
+1. The plugin loads the inventory of every provider.
+2. It registers a `ctx.model.transform` that adds each missing model with the limits from the API.
+3. One timer per provider reloads the inventory and calls `ctx.model.reload()`. The plugin ignores network failures and the next cycle retries.
 
-## Desarrollo
+## Development
 
-Requiere OpenCode 2.x. Prueba los cambios con `opencode models` después de guardar; el servidor recarga plugins del config en vivo.
+Requires OpenCode 2.x. Test changes with `opencode models` after saving. The server reloads plugins from the config live.

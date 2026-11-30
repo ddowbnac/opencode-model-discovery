@@ -1,7 +1,7 @@
 {
   "name": "opencode-model-discovery",
   "version": "0.1.0",
-  "description": "Descubre modelos de proveedores openai-compatible desde su endpoint /models y los inyecta en OpenCode",
+  "description": "Discovers models from openai-compatible providers through their /models endpoint and injects them into OpenCode",
   "type": "module",
   "exports": {
     ".": "./index.ts"
