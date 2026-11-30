@@ -46,6 +46,16 @@ The plugin takes `baseURL` and `apiKey` from the `providers` section of your `op
 - The plugin drops entries whose `mode` is not `chat`.
 - `exclude` drops IDs by regex. Use it for provider-internal aliases that duplicate one underlying model.
 
+## Best-effort probing
+
+On every load and refresh the plugin also requests `GET /get_model_info`, `/model_info`, `/get_server_info`, `/info`, `/props` and `/version` on the provider base URL. Servers that do not implement them answer 404 or the request fails, and the plugin ignores it. When a server does answer (vLLM, SGLang, TGI, llama.cpp expose some of these), the plugin reads:
+
+- `max_position_embeddings` as fallback context limit when `/models` reports no token limits.
+- `is_generation: false` to drop a non-generation server entirely.
+- a non-empty `reasoning_parser` to mark injected models with `capabilities.reasoning`.
+
+Effort levels are never guessed. Define `reasoning.variants` per model in your `opencode.json` when the server supports them.
+
 ## Load behavior
 
 1. The plugin loads the inventory of every provider.

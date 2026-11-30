@@ -9,6 +9,12 @@ interface Remote {
   output: number
 }
 
+interface Probe {
+  context?: number
+  reasoning?: boolean
+  generation?: boolean
+}
+
 interface Target {
   providerID: Provider.ID
   baseURL: string
@@ -23,6 +29,47 @@ interface ProviderOption {
   apiKey?: unknown
   exclude?: unknown
   refreshInterval?: unknown
+}
+
+const PROBE_PATHS = ["/get_model_info", "/model_info", "/get_server_info", "/info", "/props", "/version"]
+
+function collectProbe(value: unknown, probe: Probe, depth: number): void {
+  if (depth > 6 || typeof value !== "object" || value === null) return
+  if (Array.isArray(value)) {
+    for (const item of value) collectProbe(item, probe, depth + 1)
+    return
+  }
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    const lower = key.toLowerCase()
+    if (probe.context === undefined && lower === "max_position_embeddings" && typeof item === "number" && item > 0) {
+      probe.context = item
+    }
+    if (probe.reasoning === undefined && lower === "reasoning_parser") {
+      if (typeof item === "string" && item.length > 0) probe.reasoning = true
+      else if (item === null || item === "" || item === false) probe.reasoning = false
+    }
+    if (probe.generation === undefined && lower === "is_generation" && typeof item === "boolean") {
+      probe.generation = item
+    }
+    collectProbe(item, probe, depth + 1)
+  }
+}
+
+async function probeProvider(target: Target): Promise<Probe> {
+  const probe: Probe = {}
+  const base = target.baseURL.replace(/\/+$/, "")
+  const headers = target.apiKey ? { Authorization: `Bearer ${target.apiKey}` } : {}
+  await Promise.all(
+    PROBE_PATHS.map(async (path) => {
+      try {
+        const response = await fetch(`${base}${path}`, { headers })
+        if (!response.ok) return
+        const body: unknown = await response.json()
+        collectProbe(body, probe, 0)
+      } catch {}
+    }),
+  )
+  return probe
 }
 
 function readProviderSettings(providerID: string): { baseURL?: string; apiKey?: string } {
@@ -63,7 +110,13 @@ function parseTargets(options: Record<string, unknown>, fallbackInterval: number
   return targets
 }
 
-async function loadInventory(target: Target): Promise<Remote[]> {
+async function loadInventory(target: Target): Promise<{ models: Remote[]; probe: Probe }> {
+  const [models, probe] = await Promise.all([loadModels(target), probeProvider(target)])
+  const usable = probe.generation === false ? [] : models
+  return { models: usable, probe }
+}
+
+async function loadModels(target: Target): Promise<Remote[]> {
   const response = await fetch(`${target.baseURL.replace(/\/+$/, "")}/models`, {
     headers: target.apiKey ? { Authorization: `Bearer ${target.apiKey}` } : {},
   })
@@ -90,7 +143,7 @@ export default Plugin.define({
     const targets = parseTargets(options, fallbackInterval)
     if (targets.length === 0) return
 
-    const inventories = new Map<string, Remote[]>()
+    const inventories = new Map<string, { models: Remote[]; probe: Probe }>()
     await Promise.all(
       targets.map(async (target) => {
         try {
@@ -101,17 +154,21 @@ export default Plugin.define({
 
     await ctx.model.transform((editor) => {
       for (const target of targets) {
-        for (const remote of inventories.get(target.providerID) ?? []) {
+        const inventory = inventories.get(target.providerID)
+        if (!inventory) continue
+        for (const remote of inventory.models) {
           const modelID = Model.ID.make(remote.id)
           if (editor.get(target.providerID, modelID)) continue
           editor.update(target.providerID, modelID, (draft) => {
             draft.name = remote.id
             draft.enabled = true
             draft.capabilities.tools = true
-            draft.limit = {
-              context: remote.input + remote.output,
-              input: remote.input,
-              output: remote.output,
+            if (inventory.probe.reasoning === true) draft.capabilities.reasoning = true
+            const reported = remote.input + remote.output
+            if (reported > 0) {
+              draft.limit = { context: reported, input: remote.input, output: remote.output }
+            } else if (inventory.probe.context) {
+              draft.limit = { ...draft.limit, context: inventory.probe.context }
             }
           })
         }
