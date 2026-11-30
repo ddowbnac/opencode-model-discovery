@@ -6,14 +6,14 @@ Models you already define in your `opencode.json` stay untouched. Local config a
 
 ## Install
 
-Add the plugin to `plugins` in your `opencode.json` and declare the providers:
+Add this to your `opencode.json` (global at `~/.config/opencode/opencode.json`, or per-project at `.opencode/opencode.json`):
 
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
   "plugins": [
     {
-      "package": "opencode-model-discovery@git+https://github.com/your-user/opencode-model-discovery.git",
+      "package": "opencode-model-discovery@git+https://github.com/ddowbnac/opencode-model-discovery.git",
       "options": {
         "providers": [
           {
@@ -27,7 +27,29 @@ Add the plugin to `plugins` in your `opencode.json` and declare the providers:
 }
 ```
 
-The plugin takes `baseURL` and `apiKey` from the `providers` section of your `opencode.json`. You can also pass them directly in the plugin entry with `baseURL` and `apiKey`.
+Replace `my-provider` with a provider you already configure under `providers` in the same file. The plugin reuses its `baseURL` and `apiKey`:
+
+```jsonc
+{
+  "providers": {
+    "my-provider": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "My Provider",
+      "options": {
+        "baseURL": "https://api.example.com/v1",
+        "apiKey": "sk-..."
+      },
+      "models": {
+        "model-a": { "limit": { "context": 131072, "output": 32768 } }
+      }
+    }
+  }
+}
+```
+
+Restart OpenCode (or save the config and the server reloads plugins) and run `opencode models`. Every chat model the provider reports in `GET /v1/models` now appears as `my-provider/<model-id>`, except the IDs matching `exclude`. Models you define yourself keep their config untouched.
+
+You can also pass `baseURL` and `apiKey` directly in the plugin entry instead of relying on the provider section.
 
 ## Options
 
