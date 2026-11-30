@@ -1,0 +1,18 @@
+{
+  "name": "opencode-model-discovery",
+  "version": "0.1.0",
+  "description": "Descubre modelos de proveedores openai-compatible desde su endpoint /models y los inyecta en OpenCode",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "files": [
+    "index.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@opencode/plugin": "latest"
+  }
+}
