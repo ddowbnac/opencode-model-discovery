@@ -75,11 +75,14 @@ async function probeProvider(target: Target): Promise<Probe> {
 function readProviderSettings(providerID: string): { baseURL?: string; apiKey?: string } {
   try {
     const raw = readFileSync(join(homedir(), ".config", "opencode", "opencode.json"), "utf8")
-    const config = JSON.parse(raw) as { providers?: Record<string, { settings?: Record<string, unknown> }> }
-    const settings = config.providers?.[providerID]?.settings ?? {}
+    const config = JSON.parse(raw) as {
+      provider?: Record<string, { options?: Record<string, unknown> }>
+      providers?: Record<string, { settings?: Record<string, unknown> }>
+    }
+    const options = config.provider?.[providerID]?.options ?? config.providers?.[providerID]?.settings ?? {}
     return {
-      baseURL: typeof settings.baseURL === "string" ? settings.baseURL : undefined,
-      apiKey: typeof settings.apiKey === "string" ? settings.apiKey : undefined,
+      baseURL: typeof options.baseURL === "string" ? options.baseURL : undefined,
+      apiKey: typeof options.apiKey === "string" ? options.apiKey : undefined,
     }
   } catch {
     return {}
